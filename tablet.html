@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14213d">
+  <title>Classboard Tablet</title>
+  <style>
+    :root { color-scheme: light; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #14213d; background: #f3f5f9; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    button, input { font: inherit; }
+    .tablet-app { display: flex; flex-direction: column; width: 100%; height: 100%; height: 100dvh; }
+    .tablet-toolbar { display: flex; align-items: center; gap: 8px; min-height: 66px; padding: 10px 16px; background: #fff; border-bottom: 1px solid #e8ebf1; box-shadow: 0 3px 14px #14213d0b; overflow-x: auto; overscroll-behavior-x: contain; }
+    .tablet-brand { flex: 0 0 auto; margin-right: 8px; font-size: 15px; font-weight: 750; }
+    .tablet-brand span { color: #2563eb; }
+    .tools { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; }
+    .tool { min-height: 38px; padding: 0 12px; border: 1px solid #e3e8f0; border-radius: 9px; color: #526078; background: #fff; font-size: 13px; font-weight: 650; touch-action: manipulation; }
+    .tool[aria-pressed="true"] { border-color: #2563eb; color: #2563eb; background: #edf3ff; }
+    .tool-select, .option-group select, .option-group input { min-height: 38px; padding: 0 9px; border: 1px solid #e3e8f0; border-radius: 9px; color: #34445e; background: #fff; font-size: 12px; }
+    .tool-select { min-width: 154px; }
+    .tablet-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid #e8ebf1; background: #fff; }
+    .tablet-options[hidden], .option-group[hidden] { display: none; }
+    .option-group { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    .option-group label { display: flex; align-items: center; gap: 5px; color: #647087; font-size: 11px; }
+    .option-group input[type="number"] { width: 68px; }
+    .option-group input[type="text"] { width: min(250px, 42vw); }
+    .option-group button, .history-button { min-height: 38px; padding: 0 12px; border: 1px solid #dce5f4; border-radius: 9px; color: #2457c5; background: #f4f7ff; font-size: 12px; font-weight: 650; touch-action: manipulation; }
+    .option-group button:disabled, .history-button:disabled { opacity: .48; }
+    .divider { width: 1px; height: 30px; flex: 0 0 1px; margin: 0 3px; background: #e8ebf1; }
+    .color-input { width: 38px; height: 38px; flex: 0 0 38px; padding: 4px; border: 1px solid #e3e8f0; border-radius: 9px; background: #fff; }
+    .size-control { display: flex; flex: 0 0 auto; align-items: center; gap: 7px; color: #647087; font-size: 12px; white-space: nowrap; }
+    .size-control input { width: 90px; accent-color: #2563eb; }
+    .tablet-status { display: flex; flex: 1 1 auto; align-items: center; gap: 7px; min-width: 150px; color: #768297; font-size: 12px; }
+    .status-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: #f2b84b; }
+    .tablet-status[data-state="connected"] { color: #12786e; }
+    .tablet-status[data-state="connected"] .status-dot { background: #14b8a6; }
+    .tablet-status[data-state="error"] { color: #b43e48; }
+    .tablet-status[data-state="error"] .status-dot { background: #ef5b64; }
+    .disconnect { flex: 0 0 auto; min-height: 38px; padding: 0 13px; border: 1px solid #e8c9cc; border-radius: 9px; color: #a63c46; background: #fff; font-size: 12px; font-weight: 650; touch-action: manipulation; }
+    .disconnect:disabled { opacity: .48; }
+    .canvas-wrap { display: grid; flex: 1 1 auto; min-height: 0; place-items: center; padding: clamp(8px, 2vw, 22px); }
+    #tabletBoard { display: block; width: 100%; max-height: 100%; border-radius: 5px; background: #fff; box-shadow: 0 10px 34px #14213d18; touch-action: none; user-select: none; -webkit-user-select: none; }
+    .tablet-hint { position: fixed; right: 12px; bottom: 10px; padding: 6px 9px; border-radius: 7px; color: #8994a6; background: #ffffffd9; font-size: 10px; pointer-events: none; }
+    @media (max-width: 700px) {
+      .tablet-toolbar { min-height: 60px; padding: 8px; gap: 6px; }
+      .tablet-brand { display: none; }
+      .tablet-status { min-width: 130px; }
+      .size-control input { width: 65px; }
+      .tablet-options { padding: 7px 8px; }
+    }
+    @media (orientation: portrait) and (max-width: 700px) {
+      .tablet-toolbar { flex-wrap: wrap; max-height: 132px; overflow-y: auto; }
+      .tablet-status { order: 2; flex: 1 0 100%; }
+      .disconnect { margin-left: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="tablet-app">
+    <header class="tablet-toolbar" aria-label="Tablet drawing controls">
+      <div class="tablet-brand">Classboard <span>Tablet</span></div>
+      <div class="tools" role="toolbar" aria-label="Drawing tools">
+        <button class="tool" type="button" data-tool="pen" aria-pressed="true">Pen</button>
+        <button class="tool" type="button" data-tool="highlighter" aria-pressed="false">Highlight</button>
+        <button class="tool" type="button" data-tool="eraser" aria-pressed="false">Erase</button>
+      </div>
+      <label class="size-control">More tools
+        <select class="tool-select" id="tabletTool" aria-label="Choose a whiteboard tool">
+          <option value="pen">Pen</option><option value="highlighter">Highlighter</option><option value="eraser">Eraser</option>
+          <option value="line">Line</option><option value="arrow">Arrow</option><option value="rect">Rectangle</option>
+          <option value="circle">Circle</option><option value="triangle">Triangle</option><option value="ruler">Ruler</option>
+          <option value="table">Table</option><option value="text">Text box</option><option value="math">Math symbol</option>
+          <option value="chemistry">Chemistry symbol</option><option value="lab">Lab object</option><option value="object">3D object</option>
+        </select>
+      </label>
+      <div class="divider" aria-hidden="true"></div>
+      <label class="size-control">Color <input class="color-input" id="tabletColor" type="color" value="#2563eb" aria-label="Drawing color"></label>
+      <label class="size-control"><span id="tabletSizeLabel">Pen width</span><input id="tabletSize" type="range" min="1" max="15" step="1" value="4" aria-label="Pen, shape, highlighter, and eraser size"><span id="tabletSizeValue">4 px</span></label>
+      <button class="history-button" id="tabletUndo" type="button" aria-label="Undo on whiteboard">Undo</button>
+      <button class="history-button" id="tabletRedo" type="button" aria-label="Redo on whiteboard">Redo</button>
+      <div class="tablet-status" id="tabletStatus" role="status" aria-live="polite" data-state="waiting"><span class="status-dot"></span><span id="tabletStatusText">Connecting to the whiteboard…</span></div>
+      <button class="disconnect" id="disconnectTablet" type="button" disabled>Disconnect</button>
+    </header>
+    <div class="tablet-options" id="toolOptions" hidden>
+      <div class="option-group" data-options="ruler" hidden>
+        <label>Ruler form <select id="tabletRulerMode"><option value="straight">Straight ruler</option><option value="protractor">Protractor</option><option value="square45">45° set square</option><option value="triangle30">30°/60° set square</option></select></label>
+      </div>
+      <div class="option-group" data-options="table" hidden>
+        <label>Rows <input id="tableRows" type="number" min="1" max="12" value="3"></label>
+        <label>Columns <input id="tableColumns" type="number" min="1" max="12" value="3"></label>
+        <button type="button" data-place>Tap board to place table</button>
+      </div>
+      <div class="option-group" data-options="text" hidden>
+        <label>Text <input id="tabletText" type="text" maxlength="2000" placeholder="Type text to add"></label>
+        <button type="button" data-place>Tap board to place text</button>
+      </div>
+      <div class="option-group" data-options="math" hidden>
+        <label>Symbol <select id="mathSymbol"></select></label>
+        <button type="button" data-place>Tap board to place symbol</button>
+      </div>
+      <div class="option-group" data-options="chemistry" hidden>
+        <label>Category <select id="chemistryCategory"><option value="elements">Elements</option><option value="compounds">Compounds</option><option value="ions">Ions</option></select></label>
+        <label>Symbol <select id="chemistrySymbol"></select></label>
+        <button type="button" data-place>Tap board to place symbol</button>
+      </div>
+      <div class="option-group" data-options="lab" hidden>
+        <label>Lab <select id="labCategory"><option value="physics">Physics</option><option value="chemistry">Chemistry</option><option value="maths">Maths</option><option value="biology">Biology</option><option value="it">IT</option><option value="network">Network</option><option value="technology">Technology</option><option value="database">Database</option></select></label>
+        <label>Object <select id="labItem"></select></label>
+        <button type="button" data-place>Tap board to place object</button>
+      </div>
+      <div class="option-group" data-options="object" hidden>
+        <label>3D object <select id="objectKind"><option value="cube">Cube</option><option value="sphere">Sphere</option><option value="cylinder">Cylinder</option><option value="cone">Cone</option><option value="pyramid">Square pyramid</option><option value="prism">Triangular prism</option><option value="atom">Atom</option><option value="molecule">Water molecule</option><option value="cell">Cell</option><option value="dna">DNA helix</option></select></label>
+        <button type="button" data-place>Tap board to place 3D object</button>
+      </div>
+      <button class="disconnect" id="cancelPlacement" type="button">Cancel</button>
+    </div>
+    <main class="canvas-wrap">
+      <svg id="tabletBoard" viewBox="0 0 1200 750" preserveAspectRatio="none" aria-label="Tablet whiteboard drawing surface"></svg>
+    </main>
+    <div class="tablet-hint">Use Apple Pencil or touch to draw and place items on the board</div>
+  </div>
+  <script>
+    (() => {
+      const params = new URLSearchParams(location.search);
+      const sessionId = params.get('session');
+      const token = params.get('token');
+      const board = document.querySelector('#tabletBoard');
+      const status = document.querySelector('#tabletStatus');
+      const statusText = document.querySelector('#tabletStatusText');
+      const disconnectButton = document.querySelector('#disconnectTablet');
+      const sizeInput = document.querySelector('#tabletSize');
+      const sizeValue = document.querySelector('#tabletSizeValue');
+      const colorInput = document.querySelector('#tabletColor');
+      const toolSelect = document.querySelector('#tabletTool');
+      const toolOptions = document.querySelector('#toolOptions');
+      const NS = 'http://www.w3.org/2000/svg';
+      const shapeTools = ['line', 'arrow', 'rect', 'circle', 'triangle', 'ruler'];
+      const mathSymbols = ['π', '√', '√x', '∛x', '≤', '≥', '≠', '∑', '×', '÷', '∫', '∞', 'θ', 'α', 'β', '±', '→', '°', 'Δ', '≡', '^', 'x²', 'x³', 'xⁿ', 'x^2', 'a²', '²', 'ⁿ', 'ax² + bx + c = 0', 'Δ = b² − 4ac'];
+      const chemistrySymbols = {
+        elements: ['H', 'He', 'Li', 'Be', 'B', 'C', 'N', 'O', 'F', 'Ne', 'Na', 'Mg', 'Al', 'Si', 'P', 'S', 'Cl', 'Ar', 'K', 'Ca', 'Fe', 'Cu', 'Zn', 'Ag', 'Au', 'Hg', 'Pb'],
+        compounds: ['H₂O', 'CO₂', 'O₂', 'N₂', 'H₂', 'NaCl', 'CH₄', 'NH₃', 'HCl', 'H₂SO₄', 'NaOH', 'CaCO₃', 'C₆H₁₂O₆', 'H₂O₂', 'O₃'],
+        ions: ['H⁺', 'OH⁻', 'Na⁺', 'K⁺', 'Cl⁻', 'Ca²⁺', 'Mg²⁺', 'Fe²⁺', 'Fe³⁺', 'NH₄⁺', 'SO₄²⁻', 'NO₃⁻', 'CO₃²⁻', 'PO₄³⁻', 'e⁻']
+      };
+      const labItems = {
+        physics: [['cartRamp','Ramp and cart'],['pendulum','Pendulum'],['springScale','Spring scale'],['circuit','Simple circuit'],['magnet','Bar magnet'],['thermometer','Thermometer'],['stopwatch','Stopwatch'],['balance','Balance']],
+        chemistry: [['beaker','Beaker'],['testTube','Test tube'],['flask','Conical flask'],['cylinder','Measuring cylinder'],['pipette','Pipette'],['thermometer','Thermometer'],['balance','Balance'],['goggles','Safety goggles']],
+        maths: [['sinGraph','Sine graph'],['cosGraph','Cosine graph'],['tanGraph','Tangent graph'],['unitCircle','Unit circle chart'],['piCircle','Pi circle'],['diameter','Diameter'],['radius','Radius'],['radian','Radian measure'],['squareRoot','Square root'],['powers','Powers and exponents'],['quadratic','Second-degree equation']],
+        biology: [['microscope','Microscope'],['plantCell','Plant cell'],['animalCell','Animal cell'],['dnaModel','DNA model'],['photosynthesis','Photosynthesis'],['sun','Sunlight'],['mineral','Mineral nutrients'],['plant','Whole plant'],['waterDrop','Water'],['soil','Soil layers']],
+        it: [['desktop','Desktop computer'],['keyboard','Keyboard'],['tablet','Tablet'],['printer','Printer']],
+        network: [['switch','Switch'],['hub','Hub'],['router','Router'],['bridge','Bridge'],['repeater','Repeater'],['laptop','Laptop'],['osiModel','OSI model'],['tcpIpModel','TCP/IP model'],['topologyBus','Bus topology'],['topologyMesh','Mesh topology'],['topologyRing','Ring topology'],['topologyStar','Star topology'],['pc','Desktop PC'],['internet','Internet / cloud'],['fiberOptic','Optical-fiber cable'],['copperCable','Copper cable'],['coaxialCable','Coaxial cable'],['wirelessLink','Wireless link']],
+        technology: [['robot','Robot'],['sensor','Sensor'],['printer3d','3D printer'],['solarPanel','Solar panel'],['logicYes','YES gate'],['logicNot','NOT gate'],['logicAnd','AND gate'],['logicOr','OR gate'],['logicXor','XOR gate'],['logicNand','NAND gate'],['logicNor','NOR gate'],['logicXnor','XNOR gate']],
+        database: [['dataTable','Database table'],['primaryKey','Primary key'],['relation','Table relationship'],['schema','Database schema']]
+      };
+      let tool = 'pen';
+      let viewBoxHeight = 750;
+      let socket = null;
+      let activePath = null;
+      let pointerId = null;
+      let pointerTool = null;
+      let shapeStart = null;
+      let placementArmed = false;
+      let teacherConnected = false;
+      let sessionEnded = false;
+
+      const setStatus = (text, stateName = 'waiting') => {
+        statusText.textContent = text;
+        status.dataset.state = stateName;
+      };
+      const updateSizeLabel = () => {
+        const size = Number(sizeInput.value);
+        const width = tool === 'eraser' ? Math.max(6, size * 4) : tool === 'highlighter' ? Math.max(16, size * 4) : size;
+        document.querySelector('#tabletSizeLabel').textContent = tool === 'eraser' ? 'Eraser size' : tool === 'highlighter' ? 'Highlight width' : shapeTools.includes(tool) ? 'Shape width' : 'Pen width';
+        sizeValue.textContent = `${width} px`;
+      };
+      const drawEnabled = () => teacherConnected && socket?.readyState === WebSocket.OPEN && !sessionEnded;
+      const send = (payload) => {
+        if (!drawEnabled()) return false;
+        socket.send(JSON.stringify(payload));
+        return true;
+      };
+      const point = (event) => {
+        const screenPoint = board.createSVGPoint();
+        screenPoint.x = event.clientX;
+        screenPoint.y = event.clientY;
+        const matrix = board.getScreenCTM();
+        if (!matrix) return { x: 0, y: 0 };
+        const coordinates = screenPoint.matrixTransform(matrix.inverse());
+        return { x: coordinates.x, y: coordinates.y };
+      };
+      const shapePath = (kind, start, end) => {
+        const x = Math.min(start.x, end.x), y = Math.min(start.y, end.y);
+        const width = Math.abs(end.x - start.x), height = Math.abs(end.y - start.y);
+        if (kind === 'rect') return `M${x},${y} H${x + width} V${y + height} H${x} Z`;
+        if (kind === 'triangle') return `M${(start.x + end.x) / 2},${y} L${x + width},${y + height} L${x},${y + height} Z`;
+        if (kind === 'circle') {
+          const rx = Math.max(1, width / 2), ry = Math.max(1, height / 2), cx = (start.x + end.x) / 2, cy = (start.y + end.y) / 2;
+          return `M${cx - rx},${cy} A${rx},${ry} 0 1 0 ${cx + rx},${cy} A${rx},${ry} 0 1 0 ${cx - rx},${cy}`;
+        }
+        return `M${start.x},${start.y} L${end.x},${end.y}`;
+      };
+      const populateSelect = (select, values) => {
+        select.replaceChildren(...values.map((value) => {
+          const option = document.createElement('option');
+          option.value = value;
+          option.textContent = value;
+          return option;
+        }));
+      };
+      const populateLabItems = () => {
+        const category = document.querySelector('#labCategory').value;
+        const select = document.querySelector('#labItem');
+        select.replaceChildren(...labItems[category].map(([value, label]) => {
+          const option = document.createElement('option');
+          option.value = value;
+          option.textContent = label;
+          return option;
+        }));
+      };
+      const updateVisibleOptions = () => {
+        const optionGroup = toolOptions.querySelector(`[data-options="${tool}"]`);
+        toolOptions.hidden = !optionGroup;
+        toolOptions.querySelectorAll('[data-options]').forEach((group) => { group.hidden = group !== optionGroup; });
+        placementArmed = false;
+        updateSizeLabel();
+      };
+      const finishPointer = (event) => {
+        if (event.pointerId !== pointerId) return;
+        send({ type: pointerTool === 'pen' || pointerTool === 'highlighter' || pointerTool === 'eraser' ? 'stroke-end' : 'shape-end' });
+        activePath = null;
+        pointerId = null;
+        pointerTool = null;
+        shapeStart = null;
+      };
+      const chooseTool = (nextTool) => {
+        if (pointerId !== null) {
+          send({ type: pointerTool === 'pen' || pointerTool === 'highlighter' || pointerTool === 'eraser' ? 'stroke-end' : 'shape-end' });
+          activePath = null;
+          pointerId = null;
+          pointerTool = null;
+          shapeStart = null;
+        }
+        tool = nextTool;
+        toolSelect.value = nextTool;
+        document.querySelectorAll('[data-tool]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.tool === nextTool)));
+        board.dataset.activeTool = nextTool;
+        updateVisibleOptions();
+        if (teacherConnected) setStatus('Ready to draw or place items on the board.', 'connected');
+      };
+      const placeCommand = (position) => {
+        if (!placementArmed) {
+          setStatus('Choose “Tap board to place” first.');
+          return;
+        }
+        let payload;
+        if (tool === 'table') {
+          const rows=Math.max(1,Math.min(12,Math.round(Number(document.querySelector('#tableRows').value)||1)));
+          const columns=Math.max(1,Math.min(12,Math.round(Number(document.querySelector('#tableColumns').value)||1)));
+          payload = { type: 'board-command', action: 'insert-table', rows, columns, ...position };
+        } else if (tool === 'text') {
+          const text = document.querySelector('#tabletText').value.trim();
+          if (!text) {
+            setStatus('Enter some text before placing it.');
+            return;
+          }
+          payload = { type: 'board-command', action: 'insert-text', text, color: colorInput.value, ...position };
+        } else if (tool === 'math') {
+          payload = { type: 'board-command', action: 'insert-symbol', kind: 'symbol', symbol: document.querySelector('#mathSymbol').value, color: colorInput.value, ...position };
+        } else if (tool === 'chemistry') {
+          payload = { type: 'board-command', action: 'insert-symbol', kind: 'chemistry-symbol', symbol: document.querySelector('#chemistrySymbol').value, color: colorInput.value, ...position };
+        } else if (tool === 'lab') {
+          payload = { type: 'board-command', action: 'insert-lab', kind: document.querySelector('#labItem').value, ...position };
+        } else if (tool === 'object') {
+          payload = { type: 'board-command', action: 'insert-3d', kind: document.querySelector('#objectKind').value, ...position };
+        }
+        if (payload && send(payload)) {
+          placementArmed = false;
+          setStatus(`${tool === 'object' ? '3D object' : tool === 'lab' ? 'Lab object' : tool === 'math' || tool === 'chemistry' ? 'Symbol' : tool === 'table' ? 'Table' : 'Text'} sent to the whiteboard.`, 'connected');
+        } else if (!drawEnabled()) setStatus('Reconnect to the computer before placing objects.', 'error');
+      };
+
+      populateSelect(document.querySelector('#mathSymbol'), mathSymbols);
+      populateSelect(document.querySelector('#chemistrySymbol'), chemistrySymbols.elements);
+      populateLabItems();
+      document.querySelector('#chemistryCategory').addEventListener('change', (event) => populateSelect(document.querySelector('#chemistrySymbol'), chemistrySymbols[event.target.value]));
+      document.querySelector('#labCategory').addEventListener('change', populateLabItems);
+      document.querySelector('#tabletRulerMode').addEventListener('change', (event) => { board.dataset.rulerMode = event.target.value; });
+      toolSelect.addEventListener('change', () => chooseTool(toolSelect.value));
+      document.querySelectorAll('[data-tool]').forEach((button) => button.addEventListener('click', () => chooseTool(button.dataset.tool)));
+      document.querySelectorAll('[data-place]').forEach((button) => button.addEventListener('click', () => {
+        if (tool === 'text' && !document.querySelector('#tabletText').value.trim()) {
+          setStatus('Enter some text before placing it.');
+          return;
+        }
+        placementArmed = true;
+        setStatus('Tap the whiteboard where you want to place it.', 'connected');
+      }));
+      document.querySelector('#cancelPlacement').addEventListener('click', () => {
+        placementArmed = false;
+        setStatus('Placement cancelled.', teacherConnected ? 'connected' : 'waiting');
+      });
+      document.querySelector('#tabletUndo').addEventListener('click', () => send({ type: 'board-command', action: 'history', direction: 'undo' }));
+      document.querySelector('#tabletRedo').addEventListener('click', () => send({ type: 'board-command', action: 'history', direction: 'redo' }));
+      board.dataset.rulerMode = 'straight';
+      board.dataset.activeTool = tool;
+
+      const createPath = (start) => {
+        const path = document.createElementNS(NS, 'path');
+        const highlighter = tool === 'highlighter';
+        path.setAttribute('d', `M${start.x},${start.y}`);
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', highlighter ? '#f5cb4b' : colorInput.value);
+        path.setAttribute('stroke-width', highlighter ? Math.max(16, Number(sizeInput.value) * 4) : sizeInput.value);
+        path.setAttribute('stroke-linecap', 'round');
+        path.setAttribute('stroke-linejoin', 'round');
+        if (highlighter) path.setAttribute('opacity', '.34');
+        board.appendChild(path);
+        return path;
+      };
+      const createShapePreview = (start) => {
+        const path = document.createElementNS(NS, 'path');
+        path.setAttribute('d', shapePath(tool, start, start));
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', colorInput.value);
+        path.setAttribute('stroke-width', sizeInput.value);
+        path.setAttribute('stroke-linecap', 'round');
+        path.setAttribute('stroke-linejoin', 'round');
+        board.appendChild(path);
+        return path;
+      };
+      const eraseLocal = (clientX, clientY) => {
+        const radius = Number(sizeInput.value) * 2;
+        for (const path of [...board.querySelectorAll('path')]) {
+          const length = path.getTotalLength();
+          if (!length) continue;
+          const matrix = path.getScreenCTM();
+          if (!matrix) continue;
+          const samples = Math.max(1, Math.ceil(length / 3));
+          const segments = [];
+          let segment = [];
+          for (let index = 0; index <= samples; index++) {
+            const along = path.getPointAtLength(length * index / samples);
+            const projected = board.createSVGPoint();
+            projected.x = along.x;
+            projected.y = along.y;
+            const screen = projected.matrixTransform(matrix);
+            if (Math.hypot(screen.x - clientX, screen.y - clientY) <= radius) {
+              if (segment.length > 1) segments.push(segment);
+              segment = [];
+              continue;
+            }
+            segment.push(`${segment.length ? 'L' : 'M'}${along.x.toFixed(2)},${along.y.toFixed(2)}`);
+          }
+          if (segment.length > 1) segments.push(segment);
+          if (!segments.length) path.remove();
+          else path.setAttribute('d', segments.flat().join(' '));
+        }
+      };
+      sizeInput.addEventListener('input', updateSizeLabel);
+
+      board.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        if (!drawEnabled() || (event.pointerType === 'mouse' && event.button !== 0)) return;
+        const start = point(event);
+        if (['table', 'text', 'math', 'chemistry', 'lab', 'object'].includes(tool)) {
+          placeCommand(start);
+          return;
+        }
+        pointerId = event.pointerId;
+        pointerTool = tool;
+        board.setPointerCapture(pointerId);
+        if (shapeTools.includes(tool)) {
+          shapeStart = start;
+          activePath = createShapePreview(start);
+          send({ type: 'shape-begin', tool, rulerMode: document.querySelector('#tabletRulerMode').value, x: start.x, y: start.y, color: colorInput.value, width: Number(sizeInput.value) });
+        } else {
+          if (tool !== 'eraser') activePath = createPath(start);
+          send({ type: 'stroke-begin', tool, x: start.x, y: start.y, color: colorInput.value, width: Number(sizeInput.value) });
+        }
+      });
+      board.addEventListener('pointermove', (event) => {
+        if (event.pointerId !== pointerId) return;
+        event.preventDefault();
+        const next = point(event);
+        if (pointerTool === 'pen' || pointerTool === 'highlighter') activePath.setAttribute('d', `${activePath.getAttribute('d')} L${next.x},${next.y}`);
+        else if (pointerTool === 'eraser') eraseLocal(event.clientX, event.clientY);
+        else if (shapeTools.includes(pointerTool)) activePath.setAttribute('d', shapePath(pointerTool, shapeStart, next));
+        send({ type: shapeTools.includes(pointerTool) ? 'shape-point' : 'stroke-point', x: next.x, y: next.y });
+      });
+      board.addEventListener('pointerup', finishPointer);
+      board.addEventListener('pointercancel', finishPointer);
+
+      disconnectButton.addEventListener('click', () => {
+        sessionEnded = true;
+        if (pointerId !== null) send({ type: shapeTools.includes(pointerTool) ? 'shape-end' : 'stroke-end' });
+        if (socket && socket.readyState < WebSocket.CLOSING) socket.close(1000, 'Disconnected from tablet');
+        teacherConnected = false;
+        disconnectButton.disabled = true;
+        setStatus('Disconnected. Scan the whiteboard QR code to reconnect.', 'error');
+      });
+
+      if (!sessionId || !token) {
+        sessionEnded = true;
+        setStatus('This tablet link is incomplete. Scan a new QR code.', 'error');
+        return;
+      }
+
+      const socketProtocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const socketUrl = `${socketProtocol}//${location.host}/ws?session=${encodeURIComponent(sessionId)}&token=${encodeURIComponent(token)}&role=tablet`;
+      socket = new WebSocket(socketUrl);
+      socket.addEventListener('open', () => {
+        disconnectButton.disabled = false;
+        setStatus('Connected to the session. Waiting for the computer…');
+      });
+      socket.addEventListener('message', (event) => {
+        let message;
+        try { message = JSON.parse(event.data); } catch { return; }
+        if (message.type === 'status') {
+          teacherConnected = message.teacherConnected;
+          disconnectButton.disabled = !message.teacherConnected && !message.tabletConnected;
+          if (message.teacherConnected && message.tabletConnected) setStatus('Connected to the computer — ready to draw', 'connected');
+          else if (!message.teacherConnected) setStatus('Waiting for the computer to connect…');
+          else setStatus('Connected to the session. Waiting for the computer…');
+        } else if (message.type === 'board-settings') {
+          const height = Number(message.viewBoxHeight);
+          if (Number.isFinite(height) && height >= 300 && height <= 12000) {
+            viewBoxHeight = height;
+            board.setAttribute('viewBox', `0 0 1200 ${viewBoxHeight}`);
+          }
+        } else if (message.type === 'joined') {
+          const height = Number(message.viewBoxHeight);
+          if (Number.isFinite(height) && height >= 300 && height <= 12000) {
+            viewBoxHeight = height;
+            board.setAttribute('viewBox', `0 0 1200 ${viewBoxHeight}`);
+          }
+        } else if (message.type === 'session-ended') {
+          sessionEnded = true;
+          teacherConnected = false;
+          disconnectButton.disabled = true;
+          setStatus('The computer ended this whiteboard session.', 'error');
+        }
+      });
+      socket.addEventListener('close', () => {
+        if (!sessionEnded) setStatus('Connection lost. Scan a new QR code to reconnect.', 'error');
+        disconnectButton.disabled = true;
+        teacherConnected = false;
+      });
+      socket.addEventListener('error', () => {
+        setStatus('Could not connect. Check the Wi-Fi and scan a fresh QR code.', 'error');
+      });
+    })();
+  </script>
+</body>
+</html>
